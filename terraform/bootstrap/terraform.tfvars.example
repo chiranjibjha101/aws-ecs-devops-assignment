@@ -1,0 +1,5 @@
+aws_region         = "ap-south-1"
+project_name       = "ecs-devops"
+github_repo        = "chiranjibjha101/aws-ecs-devops-assignment"
+budget_limit_usd   = "25.00"
+budget_alert_email = "you@example.com"
