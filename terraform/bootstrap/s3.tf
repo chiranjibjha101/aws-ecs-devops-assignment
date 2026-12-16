@@ -1,6 +1,8 @@
 resource "aws_s3_bucket" "tfstate" {
-  bucket = module.state_bucket_label.id
-  tags   = module.state_bucket_label.tags
+  for_each = local.environments
+
+  bucket = module.state_bucket_label[each.key].id
+  tags   = module.state_bucket_label[each.key].tags
 
   lifecycle {
     prevent_destroy = true
@@ -8,7 +10,9 @@ resource "aws_s3_bucket" "tfstate" {
 }
 
 resource "aws_s3_bucket_versioning" "tfstate" {
-  bucket = aws_s3_bucket.tfstate.id
+  for_each = local.environments
+
+  bucket = aws_s3_bucket.tfstate[each.key].id
 
   versioning_configuration {
     status = "Enabled"
@@ -16,7 +20,9 @@ resource "aws_s3_bucket_versioning" "tfstate" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "tfstate" {
-  bucket = aws_s3_bucket.tfstate.id
+  for_each = local.environments
+
+  bucket = aws_s3_bucket.tfstate[each.key].id
 
   rule {
     apply_server_side_encryption_by_default {
@@ -26,7 +32,9 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "tfstate" {
 }
 
 resource "aws_s3_bucket_public_access_block" "tfstate" {
-  bucket = aws_s3_bucket.tfstate.id
+  for_each = local.environments
+
+  bucket = aws_s3_bucket.tfstate[each.key].id
 
   block_public_acls       = true
   block_public_policy     = true
@@ -35,6 +43,8 @@ resource "aws_s3_bucket_public_access_block" "tfstate" {
 }
 
 data "aws_iam_policy_document" "tfstate_tls_only" {
+  for_each = local.environments
+
   statement {
     sid     = "DenyInsecureTransport"
     effect  = "Deny"
@@ -46,8 +56,8 @@ data "aws_iam_policy_document" "tfstate_tls_only" {
     }
 
     resources = [
-      aws_s3_bucket.tfstate.arn,
-      "${aws_s3_bucket.tfstate.arn}/*",
+      aws_s3_bucket.tfstate[each.key].arn,
+      "${aws_s3_bucket.tfstate[each.key].arn}/*",
     ]
 
     condition {
@@ -59,6 +69,8 @@ data "aws_iam_policy_document" "tfstate_tls_only" {
 }
 
 resource "aws_s3_bucket_policy" "tfstate" {
-  bucket = aws_s3_bucket.tfstate.id
-  policy = data.aws_iam_policy_document.tfstate_tls_only.json
+  for_each = local.environments
+
+  bucket = aws_s3_bucket.tfstate[each.key].id
+  policy = data.aws_iam_policy_document.tfstate_tls_only[each.key].json
 }
