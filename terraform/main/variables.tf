@@ -1,0 +1,62 @@
+variable "aws_region" {
+  description = "AWS region to deploy into."
+  type        = string
+  default     = "ap-south-1"
+}
+
+variable "namespace" {
+  description = "Null-label namespace."
+  type        = string
+  default     = "ecs"
+}
+
+variable "environment" {
+  description = "Environment name (staging or prod)."
+  type        = string
+
+  validation {
+    condition     = contains(["staging", "prod"], var.environment)
+    error_message = "environment must be either 'staging' or 'prod'."
+  }
+}
+
+variable "name" {
+  description = "Null-label stack name."
+  type        = string
+  default     = "devops"
+}
+
+variable "vpc_cidr" {
+  description = "VPC IPv4 CIDR block."
+  type        = string
+}
+
+variable "az_count" {
+  description = "Number of availability zones to use."
+  type        = number
+  default     = 2
+}
+
+variable "enable_nat_gateway" {
+  description = "Provision NAT Gateway(s) for private app subnets."
+  type        = bool
+  default     = true
+}
+
+variable "single_nat_gateway" {
+  description = "Share one NAT Gateway across AZs (true for staging, false for prod HA)."
+  type        = bool
+  default     = true
+}
+
+variable "app_port" {
+  description = "Application container HTTP port."
+  type        = number
+  default     = 8080
+}
+
+variable "db_port" {
+  description = "PostgreSQL port."
+  type        = number
+  default     = 5432
+}
