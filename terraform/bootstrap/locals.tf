@@ -6,9 +6,6 @@ locals {
   account_id = data.aws_caller_identity.current.account_id
   region     = data.aws_region.current.region
 
-  state_bucket_name = "${var.project_name}-tfstate-${local.account_id}-${local.region}"
-  ecr_repo_name     = "${var.project_name}-api"
-
   # Separate OIDC roles per environment so prod requires GitHub's protected environment claim.
   deploy_roles = {
     staging = {
@@ -18,10 +15,10 @@ locals {
       ]
       allow_ecr_push = true
       ecs_resources = [
-        "arn:aws:ecs:${local.region}:${local.account_id}:cluster/${var.project_name}-staging*",
-        "arn:aws:ecs:${local.region}:${local.account_id}:service/${var.project_name}-staging*/*",
+        "arn:aws:ecs:${local.region}:${local.account_id}:cluster/${var.namespace}-staging-${var.name}*",
+        "arn:aws:ecs:${local.region}:${local.account_id}:service/${var.namespace}-staging-${var.name}*/*",
       ]
-      pass_role_arn = "arn:aws:iam::${local.account_id}:role/${var.project_name}-staging-ecs-*"
+      pass_role_arn = "arn:aws:iam::${local.account_id}:role/${var.namespace}-staging-${var.name}-ecs-*"
     }
     prod = {
       subjects = [
@@ -29,10 +26,10 @@ locals {
       ]
       allow_ecr_push = false
       ecs_resources = [
-        "arn:aws:ecs:${local.region}:${local.account_id}:cluster/${var.project_name}-prod*",
-        "arn:aws:ecs:${local.region}:${local.account_id}:service/${var.project_name}-prod*/*",
+        "arn:aws:ecs:${local.region}:${local.account_id}:cluster/${var.namespace}-prod-${var.name}*",
+        "arn:aws:ecs:${local.region}:${local.account_id}:service/${var.namespace}-prod-${var.name}*/*",
       ]
-      pass_role_arn = "arn:aws:iam::${local.account_id}:role/${var.project_name}-prod-ecs-*"
+      pass_role_arn = "arn:aws:iam::${local.account_id}:role/${var.namespace}-prod-${var.name}-ecs-*"
     }
   }
 }

@@ -4,10 +4,16 @@ variable "aws_region" {
   default     = "ap-south-1"
 }
 
-variable "project_name" {
-  description = "Short project slug used in resource names."
+variable "namespace" {
+  description = "Null-label namespace (short project prefix)."
   type        = string
-  default     = "ecs-devops"
+  default     = "ecs"
+}
+
+variable "name" {
+  description = "Null-label application/stack name."
+  type        = string
+  default     = "devops"
 }
 
 variable "github_repo" {

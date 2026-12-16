@@ -1,5 +1,6 @@
 resource "aws_s3_bucket" "tfstate" {
-  bucket = local.state_bucket_name
+  bucket = module.state_bucket_label.id
+  tags   = module.state_bucket_label.tags
 
   lifecycle {
     prevent_destroy = true

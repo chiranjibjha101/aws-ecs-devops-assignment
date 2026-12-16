@@ -2,6 +2,7 @@ resource "aws_iam_openid_connect_provider" "github" {
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
   thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
+  tags            = module.label.tags
 }
 
 data "aws_iam_policy_document" "github_assume_role" {
@@ -33,8 +34,9 @@ data "aws_iam_policy_document" "github_assume_role" {
 resource "aws_iam_role" "github_deploy" {
   for_each = local.deploy_roles
 
-  name               = "${var.project_name}-github-${each.key}"
+  name               = module.deploy_role_label[each.key].id
   assume_role_policy = data.aws_iam_policy_document.github_assume_role[each.key].json
+  tags               = module.deploy_role_label[each.key].tags
 }
 
 data "aws_iam_policy_document" "github_deploy" {
@@ -108,7 +110,7 @@ data "aws_iam_policy_document" "github_deploy" {
 resource "aws_iam_role_policy" "github_deploy" {
   for_each = local.deploy_roles
 
-  name   = "${var.project_name}-github-${each.key}-deploy"
+  name   = module.deploy_role_label[each.key].id
   role   = aws_iam_role.github_deploy[each.key].id
   policy = data.aws_iam_policy_document.github_deploy[each.key].json
 }

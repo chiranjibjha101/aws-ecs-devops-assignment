@@ -1,3 +1,4 @@
-aws_region   = "ap-south-1"
-project_name = "ecs-devops"
-github_repo  = "chiranjibjha101/aws-ecs-devops-assignment"
+aws_region  = "ap-south-1"
+namespace   = "ecs"
+name        = "devops"
+github_repo = "chiranjibjha101/aws-ecs-devops-assignment"
