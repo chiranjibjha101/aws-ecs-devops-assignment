@@ -35,19 +35,4 @@ locals {
       pass_role_arn = "arn:aws:iam::${local.account_id}:role/${var.project_name}-prod-ecs-*"
     }
   }
-
-  budget_notifications = [
-    {
-      threshold         = 80
-      notification_type = "ACTUAL"
-    },
-    {
-      threshold         = 100
-      notification_type = "ACTUAL"
-    },
-    {
-      threshold         = 100
-      notification_type = "FORECASTED"
-    },
-  ]
 }
