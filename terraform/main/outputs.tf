@@ -62,3 +62,38 @@ output "db_master_user_secret_arn" {
   description = "Secrets Manager ARN for RDS-managed credentials."
   value       = module.rds.master_user_secret_arn
 }
+
+output "alb_dns_name" {
+  description = "Public DNS name of the ALB."
+  value       = module.alb.alb_dns_name
+}
+
+output "alb_arn_suffix" {
+  description = "ALB ARN suffix for CloudWatch metrics."
+  value       = module.alb.alb_arn_suffix
+}
+
+output "target_group_arn_suffix" {
+  description = "Target group ARN suffix for CloudWatch metrics."
+  value       = module.alb.target_group_arn_suffix
+}
+
+output "ecs_cluster_name" {
+  description = "ECS cluster name."
+  value       = module.ecs.cluster_name
+}
+
+output "ecs_service_name" {
+  description = "ECS service name."
+  value       = module.ecs.service_name
+}
+
+output "ecs_task_definition_family" {
+  description = "ECS task definition family."
+  value       = module.ecs.task_definition_family
+}
+
+output "ecs_log_group_name" {
+  description = "CloudWatch log group name for API logs."
+  value       = module.ecs.log_group_name
+}

@@ -120,3 +120,51 @@ variable "db_apply_immediately" {
   type        = bool
   default     = true
 }
+
+variable "ecr_repository_name" {
+  description = "Shared ECR repository name created by bootstrap."
+  type        = string
+  default     = "ecs-shared-devops-api"
+}
+
+variable "app_image_tag" {
+  description = "Initial container image tag deployed by Terraform."
+  type        = string
+  default     = "v0.1.0"
+}
+
+variable "alb_deletion_protection" {
+  description = "Enable deletion protection on the ALB."
+  type        = bool
+  default     = false
+}
+
+variable "ecs_task_cpu" {
+  description = "Fargate CPU units."
+  type        = number
+  default     = 256
+}
+
+variable "ecs_task_memory" {
+  description = "Fargate memory in MiB."
+  type        = number
+  default     = 512
+}
+
+variable "ecs_desired_count" {
+  description = "Number of ECS tasks to run."
+  type        = number
+  default     = 1
+}
+
+variable "ecs_container_insights" {
+  description = "Enable CloudWatch Container Insights on ECS cluster."
+  type        = bool
+  default     = true
+}
+
+variable "log_retention_days" {
+  description = "CloudWatch Logs retention period in days."
+  type        = number
+  default     = 14
+}

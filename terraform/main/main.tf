@@ -44,3 +44,37 @@ module "rds" {
   skip_final_snapshot     = var.db_skip_final_snapshot
   apply_immediately       = var.db_apply_immediately
 }
+
+module "alb" {
+  source = "./modules/alb"
+
+  context               = module.label.context
+  vpc_id                = module.network.vpc_id
+  public_subnet_ids     = module.network.public_subnet_ids
+  alb_security_group_id = module.security.security_group_ids["alb"]
+  app_port              = var.app_port
+  deletion_protection   = var.alb_deletion_protection
+}
+
+module "ecs" {
+  source = "./modules/ecs"
+
+  context               = module.label.context
+  environment           = var.environment
+  aws_region            = var.aws_region
+  private_subnet_ids    = module.network.private_subnet_ids
+  app_security_group_id = module.security.security_group_ids["app"]
+  target_group_arn      = module.alb.target_group_arn
+  ecr_repository_url    = data.aws_ecr_repository.app.repository_url
+  image_tag             = var.app_image_tag
+  app_port              = var.app_port
+  task_cpu              = var.ecs_task_cpu
+  task_memory           = var.ecs_task_memory
+  desired_count         = var.ecs_desired_count
+  container_insights    = var.ecs_container_insights
+  log_retention_days    = var.log_retention_days
+  db_address            = module.rds.db_address
+  db_port               = module.rds.db_port
+  db_name               = module.rds.db_name
+  db_secret_arn         = module.rds.master_user_secret_arn
+}
