@@ -22,6 +22,8 @@ resource "aws_vpc_security_group_ingress_rule" "this" {
   cidr_ipv4                    = each.value.cidr_ipv4
   referenced_security_group_id = each.value.referenced_sg_key != null ? aws_security_group.this[each.value.referenced_sg_key].id : null
   tags                         = merge(module.label.tags, { Name = each.key })
+
+  depends_on = [aws_security_group.this]
 }
 
 resource "aws_vpc_security_group_egress_rule" "this" {
@@ -35,4 +37,6 @@ resource "aws_vpc_security_group_egress_rule" "this" {
   cidr_ipv4                    = each.value.cidr_ipv4
   referenced_security_group_id = each.value.referenced_sg_key != null ? aws_security_group.this[each.value.referenced_sg_key].id : null
   tags                         = merge(module.label.tags, { Name = each.key })
+
+  depends_on = [aws_security_group.this]
 }

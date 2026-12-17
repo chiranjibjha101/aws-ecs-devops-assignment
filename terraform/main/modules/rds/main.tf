@@ -49,4 +49,6 @@ resource "aws_db_instance" "this" {
   enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]
 
   tags = module.label.tags
+
+  depends_on = [aws_db_parameter_group.this]
 }

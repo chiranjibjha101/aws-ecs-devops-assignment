@@ -105,4 +105,9 @@ resource "aws_ecs_service" "app" {
   lifecycle {
     ignore_changes = [task_definition]
   }
+
+  depends_on = [
+    aws_ecs_cluster_capacity_providers.this,
+    aws_ecs_task_definition.app,
+  ]
 }

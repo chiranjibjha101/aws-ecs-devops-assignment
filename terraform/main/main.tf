@@ -25,6 +25,8 @@ module "security" {
   database_subnet_cidrs = local.database_subnet_cidrs
   app_port              = var.app_port
   db_port               = var.db_port
+
+  depends_on = [module.network]
 }
 
 module "rds" {
@@ -43,6 +45,8 @@ module "rds" {
   deletion_protection     = var.db_deletion_protection
   skip_final_snapshot     = var.db_skip_final_snapshot
   apply_immediately       = var.db_apply_immediately
+
+  depends_on = [module.network, module.security]
 }
 
 module "alb" {
@@ -54,6 +58,8 @@ module "alb" {
   alb_security_group_id = module.security.security_group_ids["alb"]
   app_port              = var.app_port
   deletion_protection   = var.alb_deletion_protection
+
+  depends_on = [module.network, module.security]
 }
 
 module "ecs" {
@@ -77,4 +83,6 @@ module "ecs" {
   db_port               = module.rds.db_port
   db_name               = module.rds.db_name
   db_secret_arn         = module.rds.master_user_secret_arn
+
+  depends_on = [module.network, module.security, module.rds, module.alb]
 }
