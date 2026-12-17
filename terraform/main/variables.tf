@@ -60,3 +60,63 @@ variable "db_port" {
   type        = number
   default     = 5432
 }
+
+variable "db_instance_class" {
+  description = "RDS instance class."
+  type        = string
+  default     = "db.t4g.micro"
+}
+
+variable "db_allocated_storage" {
+  description = "Initial RDS storage in GiB."
+  type        = number
+  default     = 20
+}
+
+variable "db_max_allocated_storage" {
+  description = "Maximum RDS autoscaled storage in GiB."
+  type        = number
+  default     = 50
+}
+
+variable "db_name" {
+  description = "PostgreSQL database name."
+  type        = string
+  default     = "appdb"
+}
+
+variable "db_username" {
+  description = "PostgreSQL master username."
+  type        = string
+  default     = "appadmin"
+}
+
+variable "db_multi_az" {
+  description = "Enable Multi-AZ standby for RDS."
+  type        = bool
+  default     = false
+}
+
+variable "db_backup_retention_period" {
+  description = "Automated RDS backup retention in days."
+  type        = number
+  default     = 1
+}
+
+variable "db_deletion_protection" {
+  description = "Protect RDS instance from accidental deletion."
+  type        = bool
+  default     = false
+}
+
+variable "db_skip_final_snapshot" {
+  description = "Skip final DB snapshot on destroy."
+  type        = bool
+  default     = true
+}
+
+variable "db_apply_immediately" {
+  description = "Apply RDS changes immediately."
+  type        = bool
+  default     = true
+}

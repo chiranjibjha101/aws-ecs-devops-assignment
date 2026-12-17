@@ -32,3 +32,33 @@ output "nacl_ids" {
   description = "Network ACL IDs by tier."
   value       = module.security.nacl_ids
 }
+
+output "db_instance_id" {
+  description = "RDS instance identifier."
+  value       = module.rds.db_instance_id
+}
+
+output "db_endpoint" {
+  description = "RDS connection endpoint."
+  value       = module.rds.db_endpoint
+}
+
+output "db_address" {
+  description = "RDS hostname."
+  value       = module.rds.db_address
+}
+
+output "db_port" {
+  description = "RDS port."
+  value       = module.rds.db_port
+}
+
+output "db_name" {
+  description = "RDS database name."
+  value       = module.rds.db_name
+}
+
+output "db_master_user_secret_arn" {
+  description = "Secrets Manager ARN for RDS-managed credentials."
+  value       = module.rds.master_user_secret_arn
+}

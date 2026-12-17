@@ -26,3 +26,21 @@ module "security" {
   app_port              = var.app_port
   db_port               = var.db_port
 }
+
+module "rds" {
+  source = "./modules/rds"
+
+  context                 = module.label.context
+  db_subnet_group_name    = module.network.database_subnet_group_name
+  vpc_security_group_ids  = [module.security.security_group_ids["rds"]]
+  instance_class          = var.db_instance_class
+  allocated_storage       = var.db_allocated_storage
+  max_allocated_storage   = var.db_max_allocated_storage
+  db_name                 = var.db_name
+  db_username             = var.db_username
+  multi_az                = var.db_multi_az
+  backup_retention_period = var.db_backup_retention_period
+  deletion_protection     = var.db_deletion_protection
+  skip_final_snapshot     = var.db_skip_final_snapshot
+  apply_immediately       = var.db_apply_immediately
+}
