@@ -114,20 +114,26 @@ jobs:
           terraform -chdir=terraform/main validate
 
   notify-failure:
-    name: Failure Notification
+    name: Failure Notification (Email)
     needs: [tests, security-scan, terraform]
-    if: ${{ failure() }}
+    if: ${{ failure() && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
-      - name: Notify Slack on failure
+      - name: Configure AWS credentials (CI Notify OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.CI_NOTIFY_ROLE_ARN || 'arn:aws:iam::857385469724:role/ecs-shared-devops-ci-alerts-role' }}
+          aws-region: ap-south-1
+
+      - name: Send failure email via SNS
         env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SNS_TOPIC_ARN: ${{ vars.CI_ALERTS_TOPIC_ARN || 'arn:aws:sns:ap-south-1:857385469724:ecs-shared-devops-ci-alerts' }}
         run: |
-          if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "::notice::SLACK_WEBHOOK_URL is not configured; skipping Slack alert."
-            exit 0
-          fi
-          curl -fsS -X POST "$SLACK_WEBHOOK_URL" \
-            -H 'Content-type: application/json' \
-            -d "{\"text\":\"PR check failed for *${{ github.repository }}* (\`${{ github.head_ref }}\` @ \`${{ github.sha }}\`): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
+          aws sns publish \
+            --topic-arn "$SNS_TOPIC_ARN" \
+            --subject "PR Check Failed: PR #${{ github.event.pull_request.number }}" \
+            --message "PR checks failed for ${{ github.repository }} (branch: ${{ github.head_ref }}, sha: ${{ github.sha }}). Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

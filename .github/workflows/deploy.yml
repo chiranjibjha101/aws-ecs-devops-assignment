@@ -208,20 +208,23 @@ jobs:
           wait-for-service-stability: true
 
   notify-failure:
-    name: Failure Notification
+    name: Failure Notification (Email)
     needs: [tests, build-and-push, deploy-staging, deploy-production]
     if: ${{ failure() }}
     runs-on: ubuntu-latest
 
     steps:
-      - name: Notify Slack on failure
+      - name: Configure AWS credentials (CI Notify OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.CI_NOTIFY_ROLE_ARN || 'arn:aws:iam::857385469724:role/ecs-shared-devops-ci-alerts-role' }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Send failure email via SNS
         env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SNS_TOPIC_ARN: ${{ vars.CI_ALERTS_TOPIC_ARN || 'arn:aws:sns:ap-south-1:857385469724:ecs-shared-devops-ci-alerts' }}
         run: |
-          if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "::notice::SLACK_WEBHOOK_URL is not configured; skipping Slack alert."
-            exit 0
-          fi
-          curl -fsS -X POST "$SLACK_WEBHOOK_URL" \
-            -H 'Content-type: application/json' \
-            -d "{\"text\":\"Deploy pipeline failed for *${{ github.repository }}* (\`${{ github.sha }}\`): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
+          aws sns publish \
+            --topic-arn "$SNS_TOPIC_ARN" \
+            --subject "Deploy Failed: ${{ github.repository }}" \
+            --message "Deploy pipeline failed for ${{ github.repository }} (sha: ${{ github.sha }}). Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
