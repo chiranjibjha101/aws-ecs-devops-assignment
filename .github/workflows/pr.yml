@@ -1,0 +1,133 @@
+name: PR Checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Unit & Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: appuser
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: appdb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U appuser -d appdb"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: app/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r app/requirements-dev.txt
+
+      - name: Run unit tests
+        working-directory: app
+        run: pytest -v tests/test_unit.py
+
+      - name: Run integration tests
+        working-directory: app
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: "5432"
+          DB_NAME: appdb
+          DB_USER: appuser
+          DB_PASSWORD: ci_password
+          DB_SSLMODE: disable
+          REQUIRE_INTEGRATION: "1"
+        run: pytest -v tests/test_integration.py
+
+  security-scan:
+    name: Trivy Dependency & Container Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Scan dependencies (Trivy fs)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: app
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Build container image
+        run: docker build -t ecs-devops-api:pr-${{ github.sha }} ./app
+
+      - name: Scan container image (Trivy image)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ecs-devops-api:pr-${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  terraform:
+    name: Terraform Format & Validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+
+      - name: Format check
+        run: terraform fmt -check -recursive terraform/
+
+      - name: Validate bootstrap
+        run: |
+          terraform -chdir=terraform/bootstrap init -backend=false
+          terraform -chdir=terraform/bootstrap validate
+
+      - name: Validate main
+        run: |
+          terraform -chdir=terraform/main init -backend=false
+          terraform -chdir=terraform/main validate
+
+  notify-failure:
+    name: Failure Notification
+    needs: [tests, security-scan, terraform]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Notify Slack on failure
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "::notice::SLACK_WEBHOOK_URL is not configured; skipping Slack alert."
+            exit 0
+          fi
+          curl -fsS -X POST "$SLACK_WEBHOOK_URL" \
+            -H 'Content-type: application/json' \
+            -d "{\"text\":\"PR check failed for *${{ github.repository }}* (\`${{ github.head_ref }}\` @ \`${{ github.sha }}\`): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
