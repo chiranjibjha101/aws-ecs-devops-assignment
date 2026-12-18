@@ -36,3 +36,23 @@ Here are the actual issues that came up while building and testing this setup, a
   `Error: Failed to parse task definition file as JSON: task-def.json. Unexpected end of JSON input`
 - **Root cause:** Production infrastructure (`envs/prod.tfvars`) had not been applied yet, so `aws ecs describe-task-definition --task-definition ecs-prod-devops-api` failed. Because the shell step piped straight into `jq` (`aws ... | jq ... > task-def.json`) without `set -euo pipefail`, bash swallowed the AWS CLI exit code and `jq` wrote a 0-byte `task-def.json`.
 - **Fix:** Updated `.github/workflows/deploy.yml` to run with `set -euo pipefail` and write `raw-task-def.json` first before running `jq`, so any missing task definition or permission error fails immediately with the real AWS error message.
+
+## 6. No `pip` on the local machine for running Python tests
+
+- **What happened:** The host machine had Python `3.14.4` installed without `pip` (`No module named pip`), and `python:3.13` wheels were safer for `psycopg` and `fastapi` anyway.
+- **Fix:** Instead of messing with system Python packages on the host, ran unit tests inside a disposable `python:3.13-slim` Docker container mounting `./app` read-only, and used the same container approach (`app/docker-compose.yml`) to verify `/health` against Postgres `16` locally.
+
+## 7. Terraform `Module not installed` errors after adding `null-label` blocks
+
+- **What happened:** Whenever a new `cloudposse/label/null` block was added inside a child module (like `alb_logs_label` in `modules/alb/locals.tf`), running `terraform validate` right away threw `Error: Module not installed` even though `cloudposse/label/null` was already downloaded for other modules.
+- **Fix:** Each module instance in Terraform gets its own `.terraform/modules/` entry keyed by module path, so running `terraform init` (with `-backend-config=backend/staging.hcl`) after adding any new `module` block—even one referencing an already-used registry module—keeps validation working cleanly.
+
+## 8. Name length limits and provider v6 deprecations
+
+- **What happened:** Using `cloudposse/label/null` everywhere meant names like `ecs-staging-devops-alb-logs-857385469724-ap-south-1` could easily cross AWS's per-resource length caps (32 chars for ALBs and Target Groups, 63 chars for S3 buckets). Also, AWS Provider v6.75 deprecated `data.aws_region.current.name` in favor of `.region` and prefers standalone `aws_vpc_security_group_*_rule` resources over inline SG rules.
+- **Fix:** Added explicit `id_length_limit = 32` on ALB/target group labels and `id_length_limit = 63` on S3 bucket labels, switched region lookups to `.region`, and kept SG and NACL rules as standalone resources.
+
+## 9. ALB target health showing `unknown` right after ECS rolling deploys
+
+- **What happened:** After the CI pipeline pushed a new revision to staging, the ECS console briefly showed the target health status as `unknown` even though `curl` against the ALB was responding fine.
+- **Investigation:** Checked `aws elbv2 describe-target-health` and `aws ecs describe-services` events. During a rolling replacement (`deployment_minimum_healthy_percent = 100`, `maximum_percent = 200`), the newly registered target stays in `initial`/`unknown` until it passes 2 consecutive `/health` checks (`interval = 30s`, roughly a minute), and the ECS console view can hold stale status until refreshed. Looking directly at EC2 -> Target Groups (`ecs-staging-devops-tg`) confirmed `10.10.11.204:8080` was `healthy`.
