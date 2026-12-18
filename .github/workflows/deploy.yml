@@ -134,16 +134,17 @@ jobs:
         env:
           TASK_FAMILY: ecs-staging-devops-api
         run: |
+          set -euo pipefail
           aws ecs describe-task-definition \
             --task-definition "$TASK_FAMILY" \
-            --query taskDefinition \
-            | jq --arg sha "${{ github.sha }}" '
-                del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
-                | .containerDefinitions[0].environment = (
-                    (.containerDefinitions[0].environment // [])
-                    | map(select(.name != "GIT_SHA")) + [{"name": "GIT_SHA", "value": $sha}]
-                  )
-              ' > task-def.json
+            --query taskDefinition > raw-task-def.json
+          jq --arg sha "${{ github.sha }}" '
+            del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+            | .containerDefinitions[0].environment = (
+                (.containerDefinitions[0].environment // [])
+                | map(select(.name != "GIT_SHA")) + [{"name": "GIT_SHA", "value": $sha}]
+              )
+          ' raw-task-def.json > task-def.json
 
       - name: Render task definition with new image
         id: render-task-def
@@ -178,16 +179,17 @@ jobs:
         env:
           TASK_FAMILY: ecs-prod-devops-api
         run: |
+          set -euo pipefail
           aws ecs describe-task-definition \
             --task-definition "$TASK_FAMILY" \
-            --query taskDefinition \
-            | jq --arg sha "${{ github.sha }}" '
-                del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
-                | .containerDefinitions[0].environment = (
-                    (.containerDefinitions[0].environment // [])
-                    | map(select(.name != "GIT_SHA")) + [{"name": "GIT_SHA", "value": $sha}]
-                  )
-              ' > task-def.json
+            --query taskDefinition > raw-task-def.json
+          jq --arg sha "${{ github.sha }}" '
+            del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+            | .containerDefinitions[0].environment = (
+                (.containerDefinitions[0].environment // [])
+                | map(select(.name != "GIT_SHA")) + [{"name": "GIT_SHA", "value": $sha}]
+              )
+          ' raw-task-def.json > task-def.json
 
       - name: Render task definition with promoted image
         id: render-task-def
