@@ -62,6 +62,18 @@ variable "desired_count" {
   default     = 1
 }
 
+variable "min_capacity" {
+  description = "Minimum ECS task count for autoscaling."
+  type        = number
+  default     = 1
+}
+
+variable "max_capacity" {
+  description = "Maximum ECS task count for autoscaling."
+  type        = number
+  default     = 4
+}
+
 variable "container_insights" {
   description = "Enable CloudWatch Container Insights on the ECS cluster."
   type        = bool

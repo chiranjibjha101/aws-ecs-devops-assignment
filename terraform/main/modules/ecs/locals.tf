@@ -46,4 +46,15 @@ locals {
     { name = "DB_USER", valueFrom = "${var.db_secret_arn}:username::" },
     { name = "DB_PASSWORD", valueFrom = "${var.db_secret_arn}:password::" },
   ]
+
+  autoscaling_policies = {
+    cpu = {
+      metric_type  = "ECSServiceAverageCPUUtilization"
+      target_value = 70
+    }
+    memory = {
+      metric_type  = "ECSServiceAverageMemoryUtilization"
+      target_value = 75
+    }
+  }
 }

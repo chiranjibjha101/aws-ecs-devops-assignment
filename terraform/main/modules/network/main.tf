@@ -48,3 +48,16 @@ module "vpc" {
   private_subnet_tags  = { Tier = "app" }
   database_subnet_tags = { Tier = "data" }
 }
+
+data "aws_region" "current" {}
+
+# S3 Gateway endpoint keeps ECR layer pulls off the NAT Gateway at zero hourly cost.
+resource "aws_vpc_endpoint" "s3" {
+  vpc_id            = module.vpc.vpc_id
+  service_name      = "com.amazonaws.${data.aws_region.current.region}.s3"
+  vpc_endpoint_type = "Gateway"
+  route_table_ids   = module.vpc.private_route_table_ids
+  tags              = merge(module.label.tags, { Name = "${module.label.id}-s3-vpce" })
+
+  depends_on = [module.vpc]
+}
