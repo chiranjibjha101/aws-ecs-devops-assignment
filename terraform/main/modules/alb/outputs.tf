@@ -27,3 +27,8 @@ output "http_listener_arn" {
   description = "HTTP listener ARN."
   value       = aws_lb_listener.http.arn
 }
+
+output "access_logs_bucket" {
+  description = "S3 bucket receiving ALB access logs."
+  value       = aws_s3_bucket.alb_logs.bucket
+}

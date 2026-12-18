@@ -35,3 +35,15 @@ variable "deletion_protection" {
   type        = bool
   default     = false
 }
+
+variable "access_logs_force_destroy" {
+  description = "Allow destroying the ALB access logs bucket when non-empty (true for staging)."
+  type        = bool
+  default     = true
+}
+
+variable "access_logs_retention_days" {
+  description = "Days before ALB access logs expire in S3."
+  type        = number
+  default     = 30
+}
