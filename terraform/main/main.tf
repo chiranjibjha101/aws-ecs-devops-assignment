@@ -52,12 +52,13 @@ module "rds" {
 module "alb" {
   source = "./modules/alb"
 
-  context               = module.label.context
-  vpc_id                = module.network.vpc_id
-  public_subnet_ids     = module.network.public_subnet_ids
-  alb_security_group_id = module.security.security_group_ids["alb"]
-  app_port              = var.app_port
-  deletion_protection   = var.alb_deletion_protection
+  context                   = module.label.context
+  vpc_id                    = module.network.vpc_id
+  public_subnet_ids         = module.network.public_subnet_ids
+  alb_security_group_id     = module.security.security_group_ids["alb"]
+  app_port                  = var.app_port
+  deletion_protection       = var.alb_deletion_protection
+  access_logs_force_destroy = var.alb_access_logs_force_destroy
 
   depends_on = [module.network, module.security]
 }
@@ -85,4 +86,23 @@ module "ecs" {
   db_secret_arn         = module.rds.master_user_secret_arn
 
   depends_on = [module.network, module.security, module.rds, module.alb]
+}
+
+module "observability" {
+  source = "./modules/observability"
+
+  context                 = module.label.context
+  aws_region              = var.aws_region
+  vpc_id                  = module.network.vpc_id
+  alb_arn_suffix          = module.alb.alb_arn_suffix
+  target_group_arn_suffix = module.alb.target_group_arn_suffix
+  ecs_cluster_name        = module.ecs.cluster_name
+  ecs_cluster_arn         = module.ecs.cluster_arn
+  ecs_service_name        = module.ecs.service_name
+  ecs_log_group_name      = module.ecs.log_group_name
+  db_instance_id          = module.rds.db_instance_id
+  log_retention_days      = var.log_retention_days
+  alert_email             = var.alert_email
+
+  depends_on = [module.network, module.alb, module.ecs, module.rds]
 }

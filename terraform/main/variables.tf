@@ -168,3 +168,15 @@ variable "log_retention_days" {
   type        = number
   default     = 14
 }
+
+variable "alb_access_logs_force_destroy" {
+  description = "Allow destroying non-empty ALB access logs bucket (true for staging)."
+  type        = bool
+  default     = true
+}
+
+variable "alert_email" {
+  description = "Optional email address subscribed to CloudWatch alarm SNS topic."
+  type        = string
+  default     = null
+}

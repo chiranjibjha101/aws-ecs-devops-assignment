@@ -97,3 +97,23 @@ output "ecs_log_group_name" {
   description = "CloudWatch log group name for API logs."
   value       = module.ecs.log_group_name
 }
+
+output "alb_access_logs_bucket" {
+  description = "S3 bucket storing ALB access logs."
+  value       = module.alb.access_logs_bucket
+}
+
+output "dashboard_names" {
+  description = "CloudWatch dashboard names."
+  value       = module.observability.dashboard_names
+}
+
+output "system_log_group_names" {
+  description = "CloudWatch log group names for VPC Flow Logs and ECS events."
+  value       = module.observability.log_group_names
+}
+
+output "alerts_topic_arn" {
+  description = "SNS topic ARN for CloudWatch alarms."
+  value       = module.observability.alerts_topic_arn
+}
