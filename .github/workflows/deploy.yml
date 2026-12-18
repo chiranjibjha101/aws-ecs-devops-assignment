@@ -1,0 +1,225 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: ecs-shared-devops-api
+  CONTAINER_NAME: api
+
+jobs:
+  tests:
+    name: Unit, Integration & Dependency Scan
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: appuser
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: appdb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U appuser -d appdb"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: app/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r app/requirements-dev.txt
+
+      - name: Run unit tests
+        working-directory: app
+        run: pytest -v tests/test_unit.py
+
+      - name: Run integration tests
+        working-directory: app
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: "5432"
+          DB_NAME: appdb
+          DB_USER: appuser
+          DB_PASSWORD: ci_password
+          DB_SSLMODE: disable
+          REQUIRE_INTEGRATION: "1"
+        run: pytest -v tests/test_integration.py
+
+      - name: Scan dependencies (Trivy fs)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: app
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  build-and-push:
+    name: Build, Scan & Push Image
+    needs: tests
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.STAGING_DEPLOY_ROLE_ARN || 'arn:aws:iam::857385469724:role/ecs-staging-devops-github-deploy' }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build image tagged with commit SHA
+        id: meta
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:${{ github.sha }}"
+          docker build -t "$IMAGE_URI" ./app
+          echo "image=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+
+      - name: Scan container image (Trivy image)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.meta.outputs.image }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Push immutable image to ECR
+        run: docker push "${{ steps.meta.outputs.image }}"
+
+  deploy-staging:
+    name: Deploy to Staging
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - name: Configure AWS credentials (Staging OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.STAGING_DEPLOY_ROLE_ARN || 'arn:aws:iam::857385469724:role/ecs-staging-devops-github-deploy' }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Fetch and update staging task definition
+        env:
+          TASK_FAMILY: ecs-staging-devops-api
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition "$TASK_FAMILY" \
+            --query taskDefinition \
+            | jq --arg sha "${{ github.sha }}" '
+                del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+                | .containerDefinitions[0].environment = (
+                    (.containerDefinitions[0].environment // [])
+                    | map(select(.name != "GIT_SHA")) + [{"name": "GIT_SHA", "value": $sha}]
+                  )
+              ' > task-def.json
+
+      - name: Render task definition with new image
+        id: render-task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ needs.build-and-push.outputs.image }}
+
+      - name: Deploy to ECS Staging
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-task-def.outputs.task-definition }}
+          service: ecs-staging-devops-api
+          cluster: ecs-staging-devops-cluster
+          wait-for-service-stability: true
+
+  deploy-production:
+    name: Deploy to Production (Manual Approval)
+    needs: [build-and-push, deploy-staging]
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Configure AWS credentials (Production OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.PROD_DEPLOY_ROLE_ARN || 'arn:aws:iam::857385469724:role/ecs-prod-devops-github-deploy' }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Fetch and update production task definition
+        env:
+          TASK_FAMILY: ecs-prod-devops-api
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition "$TASK_FAMILY" \
+            --query taskDefinition \
+            | jq --arg sha "${{ github.sha }}" '
+                del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+                | .containerDefinitions[0].environment = (
+                    (.containerDefinitions[0].environment // [])
+                    | map(select(.name != "GIT_SHA")) + [{"name": "GIT_SHA", "value": $sha}]
+                  )
+              ' > task-def.json
+
+      - name: Render task definition with promoted image
+        id: render-task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ needs.build-and-push.outputs.image }}
+
+      - name: Deploy to ECS Production
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-task-def.outputs.task-definition }}
+          service: ecs-prod-devops-api
+          cluster: ecs-prod-devops-cluster
+          wait-for-service-stability: true
+
+  notify-failure:
+    name: Failure Notification
+    needs: [tests, build-and-push, deploy-staging, deploy-production]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Notify Slack on failure
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "::notice::SLACK_WEBHOOK_URL is not configured; skipping Slack alert."
+            exit 0
+          fi
+          curl -fsS -X POST "$SLACK_WEBHOOK_URL" \
+            -H 'Content-type: application/json' \
+            -d "{\"text\":\"Deploy pipeline failed for *${{ github.repository }}* (\`${{ github.sha }}\`): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
