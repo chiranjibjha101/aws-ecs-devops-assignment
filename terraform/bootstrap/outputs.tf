@@ -26,3 +26,13 @@ output "deploy_role_arns" {
     for env, role in aws_iam_role.github_deploy : env => role.arn
   }
 }
+
+output "ci_alerts_topic_arn" {
+  description = "SNS topic ARN for GitHub Actions failure email alerts."
+  value       = aws_sns_topic.ci_alerts.arn
+}
+
+output "ci_notify_role_arn" {
+  description = "Least-privilege GitHub OIDC role ARN for publishing CI failure emails."
+  value       = aws_iam_role.ci_notify.arn
+}

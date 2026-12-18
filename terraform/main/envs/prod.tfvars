@@ -22,3 +22,4 @@ ecs_container_insights        = true
 log_retention_days            = 30
 alb_access_logs_force_destroy = false
 enable_waf                    = true
+alert_email                   = "chiranjibjha1999@gmail.com"

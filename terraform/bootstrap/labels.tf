@@ -31,6 +31,14 @@ module "ecr_label" {
   attributes = ["api"]
 }
 
+module "ci_alerts_label" {
+  source  = "cloudposse/label/null"
+  version = "0.25.0"
+
+  context    = module.label.context
+  attributes = ["ci", "alerts"]
+}
+
 module "deploy_role_label" {
   source   = "cloudposse/label/null"
   version  = "0.25.0"

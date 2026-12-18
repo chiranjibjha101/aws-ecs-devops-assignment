@@ -39,3 +39,9 @@ variable "ecr_image_retention_count" {
   type        = number
   default     = 20
 }
+
+variable "ci_alert_email" {
+  description = "Email address for CI/CD failure notifications via SNS."
+  type        = string
+  default     = "chiranjibjha1999@gmail.com"
+}
