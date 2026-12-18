@@ -30,3 +30,24 @@ module "alb_logs_label" {
   attributes      = ["alb", "logs", data.aws_caller_identity.current.account_id, data.aws_region.current.region]
   id_length_limit = 63
 }
+
+module "waf_label" {
+  source  = "cloudposse/label/null"
+  version = "0.25.0"
+
+  context    = var.context
+  attributes = ["waf"]
+}
+
+locals {
+  waf_managed_rules = [
+    {
+      name     = "AWSManagedRulesCommonRuleSet"
+      priority = 10
+    },
+    {
+      name     = "AWSManagedRulesKnownBadInputsRuleSet"
+      priority = 20
+    },
+  ]
+}

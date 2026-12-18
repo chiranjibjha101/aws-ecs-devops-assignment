@@ -59,6 +59,8 @@ module "alb" {
   app_port                  = var.app_port
   deletion_protection       = var.alb_deletion_protection
   access_logs_force_destroy = var.alb_access_logs_force_destroy
+  acm_certificate_arn       = var.acm_certificate_arn
+  enable_waf                = var.enable_waf
 
   depends_on = [module.network, module.security]
 }
@@ -78,6 +80,8 @@ module "ecs" {
   task_cpu              = var.ecs_task_cpu
   task_memory           = var.ecs_task_memory
   desired_count         = var.ecs_desired_count
+  min_capacity          = var.ecs_min_capacity
+  max_capacity          = var.ecs_max_capacity
   container_insights    = var.ecs_container_insights
   log_retention_days    = var.log_retention_days
   db_address            = module.rds.db_address

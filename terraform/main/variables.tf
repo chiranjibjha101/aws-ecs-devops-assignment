@@ -180,3 +180,27 @@ variable "alert_email" {
   type        = string
   default     = null
 }
+
+variable "ecs_min_capacity" {
+  description = "Minimum ECS task count for autoscaling."
+  type        = number
+  default     = 1
+}
+
+variable "ecs_max_capacity" {
+  description = "Maximum ECS task count for autoscaling."
+  type        = number
+  default     = 4
+}
+
+variable "acm_certificate_arn" {
+  description = "Optional ACM certificate ARN for ALB HTTPS listener."
+  type        = string
+  default     = null
+}
+
+variable "enable_waf" {
+  description = "Attach AWS WAFv2 Web ACL to the ALB."
+  type        = bool
+  default     = false
+}

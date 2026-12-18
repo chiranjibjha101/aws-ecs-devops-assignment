@@ -47,3 +47,15 @@ variable "access_logs_retention_days" {
   type        = number
   default     = 30
 }
+
+variable "acm_certificate_arn" {
+  description = "Optional ACM certificate ARN to enable HTTPS (443) and HTTP->HTTPS redirect."
+  type        = string
+  default     = null
+}
+
+variable "enable_waf" {
+  description = "Attach an AWS WAFv2 Web ACL to the ALB."
+  type        = bool
+  default     = false
+}
