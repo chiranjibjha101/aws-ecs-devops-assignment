@@ -97,14 +97,14 @@ terraform -chdir=terraform/main apply -var-file=envs/prod.tfvars \
   -var="app_image_tag=<DEPLOYED_COMMIT_SHA>"
 ```
 
-If you want email notifications for CloudWatch alarms, pass `-var="alert_email=you@example.com"` (AWS will send a confirmation email you need to accept).
+Both `staging.tfvars` and `prod.tfvars` configure `alert_email` for CloudWatch alarm SNS email notifications (remember to click the AWS SNS confirmation link sent to your inbox after applying).
 
 ### Step D: GitHub Repository Setup for CI/CD
 
 1. Make sure the repository is **public** if you're on GitHub Free (required for Environment approval gates).
 2. Under **Settings -> Environments**, create `staging` and `production`, and add **Required reviewers** on `production`.
-3. Optional: add `SLACK_WEBHOOK_URL` under **Settings -> Secrets and variables -> Actions** so `notify-failure` in `pr.yml` and `deploy.yml` can post alerts.
-4. No AWS access keys are needed—GitHub Actions authenticates via OIDC (`id-token: write`).
+3. Failure emails from `notify-failure` in `pr.yml` and `deploy.yml` publish to the bootstrap SNS topic (`ecs-shared-devops-ci-alerts`) via OIDC using the `ecs-shared-devops-ci-alerts-role` (scoped only to `sns:Publish`).
+4. No AWS access keys or SMTP passwords are needed—GitHub Actions authenticates via OIDC (`id-token: write`).
 
 ### Tearing Down
 
@@ -180,5 +180,5 @@ What is already verified live on staging: bootstrap (S3 state buckets, ECR, OIDC
 
 Pending / optional next steps:
 1. Apply `envs/prod.tfvars` if you want to spin up the production environment and run the gated `deploy-production` job end-to-end.
-2. Run a live RDS snapshot / point-in-time restore drill in staging and verify a CloudWatch alarm email + Slack failure webhook delivery.
+2. Run a live RDS snapshot / point-in-time restore drill in staging and verify CloudWatch + CI SNS email delivery after confirming the SNS subscription emails.
 3. Attach a custom domain + ACM certificate (`acm_certificate_arn`) to enable HTTPS (`443`) on the ALB.
